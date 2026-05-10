@@ -10,11 +10,7 @@ import os, requests, jwt, random, string
 app = Flask(__name__)
 CORS(app)
 
-DB_URI = (
-    f"mysql+pymysql://{os.getenv('DB_USER','root')}:{os.getenv('DB_PASSWORD','rootpassword')}"
-    f"@{os.getenv('DB_HOST','localhost')}/{os.getenv('DB_NAME','quizapp')}"
-)
-app.config['SQLALCHEMY_DATABASE_URI'] = DB_URI
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('MYSQL_URL', 'sqlite:///quiz.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 JWT_SECRET     = os.getenv('JWT_SECRET', 'dev-secret')
 AUTH_SERVICE   = os.getenv('AUTH_SERVICE_URL', 'http://localhost:5001')
