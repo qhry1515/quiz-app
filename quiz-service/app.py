@@ -5,10 +5,29 @@ Handles: buat ujian, tambah soal, bagikan link
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
-import os, requests, jwt, random, string
+import os, requests, jwt, random, string, logging, time
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 CORS(app)
+
+# ── Database configuration with env-var validation ───────────────────
+_DB_VARS = {
+    'DB_HOST':     os.getenv('DB_HOST'),
+    'DB_USER':     os.getenv('DB_USER'),
+    'DB_PASSWORD': os.getenv('DB_PASSWORD'),
+    'DB_NAME':     os.getenv('DB_NAME'),
+}
+_missing = [k for k, v in _DB_VARS.items() if not v]
+if _missing:
+    logger.warning(
+        "Missing database environment variable(s): %s. "
+        "Falling back to localhost defaults — set DB_HOST, DB_USER, "
+        "DB_PASSWORD, and DB_NAME for a production database.",
+        ', '.join(_missing)
+    )
 
 DB_URI = (
     f"mysql+pymysql://{os.getenv('DB_USER','root')}:{os.getenv('DB_PASSWORD','rootpassword')}"
@@ -160,7 +179,45 @@ def health():
     return jsonify({'service': 'quiz', 'status': 'ok'})
 
 
+def _wait_for_db(retries=10, delay=3):
+    """Probe the database connection before the app starts serving traffic.
+
+    Retries up to *retries* times with *delay* seconds between attempts so
+    that a briefly-unavailable database (e.g. container still booting) does
+    not cause a permanent crash.  Returns True when the connection succeeds,
+    False if all attempts are exhausted.
+    """
+    from sqlalchemy import text
+    for attempt in range(1, retries + 1):
+        try:
+            with app.app_context():
+                db.session.execute(text('SELECT 1'))
+            logger.info("Database connection established.")
+            return True
+        except Exception as exc:
+            logger.warning(
+                "Database not ready (attempt %d/%d): %s — retrying in %ds…",
+                attempt, retries, exc, delay
+            )
+            time.sleep(delay)
+    logger.error(
+        "Could not connect to the database after %d attempts. "
+        "Check DB_HOST, DB_USER, DB_PASSWORD, and DB_NAME.",
+        retries
+    )
+    return False
+
+
 if __name__ == '__main__':
+    _wait_for_db()
     with app.app_context():
-        db.create_all()
+        try:
+            db.create_all()
+            logger.info("Database tables created / verified.")
+        except Exception as exc:
+            logger.error(
+                "db.create_all() failed — the app will start but database "
+                "operations may not work until the connection is restored: %s",
+                exc
+            )
     app.run(host='0.0.0.0', port=5002, debug=True)
