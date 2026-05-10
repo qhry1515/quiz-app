@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuizApp — Penilaian Otomatis</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #fff;
+    --primary: #4f46e5;
+    --primary-dark: #3730a3;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Layout ── */
+  .page { display: none; }
+  .page.active { display: block; }
+  .container { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+  /* ── Navbar ── */
+  nav { background: var(--primary); color: #fff; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  nav .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  nav .nav-user { font-size: 14px; display: flex; align-items: center; gap: 12px; }
+  nav button { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  nav button:hover { background: rgba(255,255,255,0.3); }
+
+  /* ── Cards ── */
+  .card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 28px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+  .card-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+
+  /* ── Forms ── */
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+  input, select, textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color .15s; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* ── Buttons ── */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border-radius: 8px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+  .btn-danger  { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+  .btn-block { width: 100%; justify-content: center; }
+
+  /* ── Login / Register ── */
+  .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .auth-box { background: var(--card); border-radius: 16px; border: 1px solid var(--border); padding: 40px 36px; width: 100%; max-width: 420px; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  .auth-logo { text-align: center; margin-bottom: 28px; }
+  .auth-logo h1 { font-size: 28px; font-weight: 800; color: var(--primary); }
+  .auth-logo p { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .auth-toggle { text-align: center; margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .auth-toggle a { color: var(--primary); cursor: pointer; text-decoration: underline; }
+  .role-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .role-tab { flex: 1; padding: 10px; border: 2px solid var(--border); border-radius: 8px; text-align: center; cursor: pointer; font-size: 14px; font-weight: 500; transition: all .15s; background: var(--bg); }
+  .role-tab.active { border-color: var(--primary); background: rgba(79,70,229,.07); color: var(--primary); }
+
+  /* ── Ujian list (Guru) ── */
+  .exam-card { border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; background: var(--card); }
+  .exam-card .exam-info h3 { font-size: 16px; font-weight: 600; }
+  .exam-card .exam-info p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 500; }
+  .badge-blue { background: #eff6ff; color: #1d4ed8; }
+  .badge-green { background: #f0fdf4; color: #16a34a; }
+
+  /* ── Soal builder (Guru) ── */
+  .soal-item { border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  .soal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-weight: 600; }
+  .opsi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .opsi-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+
+  /* ── Statistik (Guru) ── */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-box { border: 1px solid var(--border); border-radius: 10px; padding: 20px; text-align: center; }
+  .stat-box .num { font-size: 32px; font-weight: 700; color: var(--primary); }
+  .stat-box .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .nilai-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .nilai-row:last-child { border-bottom: none; }
+  .top-badge { background: #fef9c3; color: #854d0e; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+
+  /* ── Ujian siswa ── */
+  .soal-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .soal-btn { width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); cursor: pointer; font-size: 13px; font-weight: 500; }
+  .soal-btn.answered { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .soal-btn.current  { border: 2px solid var(--primary); }
+  .pilihan-list { list-style: none; margin-top: 14px; }
+  .pilihan-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: all .15s; }
+  .pilihan-item:hover { border-color: var(--primary); background: rgba(79,70,229,.04); }
+  .pilihan-item.selected { border-color: var(--primary); background: rgba(79,70,229,.08); }
+  .pilihan-key { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid currentColor; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; color: var(--muted); }
+  .pilihan-item.selected .pilihan-key { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* ── Hasil siswa ── */
+  .hasil-circle { width: 120px; height: 120px; border-radius: 50%; border: 6px solid var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 24px; }
+  .hasil-circle .nilai { font-size: 36px; font-weight: 800; color: var(--primary); }
+  .hasil-circle .label { font-size: 12px; color: var(--muted); }
+
+  /* ── Alert ── */
+  .alert { padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
+  .alert-danger  { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+  .alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
+
+  /* ── Timer ── */
+  .timer { background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c; padding: 8px 16px; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE: LOGIN / REGISTER
+════════════════════════════════════════════════════ -->
+<div id="page-auth" class="page active">
+  <div class="auth-wrap">
+    <div class="auth-box">
+      <div class="auth-logo">
+        <h1>QuizApp</h1>
+        <p>Sistem Penilaian Otomatis</p>
+      </div>
+
+      <div id="auth-alert"></div>
+
+      <!-- Role tabs -->
+      <div class="role-tabs">
+        <div class="role-tab active" onclick="setRole('guru', this)">👨‍🏫 Guru</div>
+        <div class="role-tab" onclick="setRole('siswa', this)">🎓 Siswa</div>
+      </div>
+
+      <!-- Login Form -->
+      <div id="form-login">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="login-email" placeholder="email@contoh.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="login()">Masuk</button>
+        <div class="auth-toggle">Belum punya akun? <a onclick="toggleAuth('register')">Daftar</a></div>
+      </div>
+
+      <!-- Register Form -->
+      <div id="form-register" style="display:none">
+        <div class="form-group">
+          <label>Nama Lengkap</label>
+          <input type="text" id="reg-nama" placeholder="Nama kamu">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="reg-email" placeholder="email@contoh.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="reg-password" placeholder="Min. 8 karakter">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="register()">Daftar Sekarang</button>
+        <div class="auth-toggle">Sudah punya akun? <a onclick="toggleAuth('login')">Masuk</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE: DASHBOARD GURU
+════════════════════════════════════════════════════ -->
+<div id="page-guru" class="page">
+  <nav>
+    <span class="brand">QuizApp</span>
+    <div class="nav-user">
+      <span id="nav-nama-guru"></span>
+      <button onclick="logout()">Keluar</button>
+    </div>
+  </nav>
+  <div class="container">
+    <!-- Sub-pages guru -->
+    <div id="guru-home">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2>Ujian Saya</h2>
+        <button class="btn btn-primary" onclick="showGuruPage('buat')">+ Buat Ujian Baru</button>
+      </div>
+      <div id="list-ujian">
+        <p style="color:var(--muted); text-align:center; padding:40px;">Memuat daftar ujian...</p>
+      </div>
+    </div>
+
+    <div id="guru-buat" style="display:none">
+      <button class="btn btn-outline btn-sm" onclick="showGuruPage('home')" style="margin-bottom:16px;">← Kembali</button>
+      <div class="card">
+        <div class="card-title">Buat Ujian Baru</div>
+        <div class="form-group">
+          <label>Judul Ujian</label>
+          <input type="text" id="buat-judul" placeholder="contoh: UTS Matematika Kelas X">
+        </div>
+        <div class="form-group">
+          <label>Deskripsi (opsional)</label>
+          <textarea id="buat-deskripsi" placeholder="Petunjuk untuk siswa..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Durasi (menit)</label>
+          <input type="number" id="buat-durasi" value="60" min="5">
+        </div>
+      </div>
+
+      <div id="soal-container"></div>
+
+      <div style="display:flex; gap:12px; margin-bottom:24px;">
+        <button class="btn btn-outline" onclick="tambahSoal()">+ Tambah Soal</button>
+        <button class="btn btn-primary" onclick="simpanUjian()">💾 Simpan & Dapatkan Link</button>
+      </div>
+    </div>
+
+    <div id="guru-statistik" style="display:none">
+      <button class="btn btn-outline btn-sm" onclick="showGuruPage('home')" style="margin-bottom:16px;">← Kembali</button>
+      <div id="statistik-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE: DASHBOARD SISWA
+════════════════════════════════════════════════════ -->
+<div id="page-siswa" class="page">
+  <nav>
+    <span class="brand">QuizApp</span>
+    <div class="nav-user">
+      <span id="nav-nama-siswa"></span>
+      <button onclick="logout()">Keluar</button>
+    </div>
+  </nav>
+  <div class="container">
+    <div id="siswa-home">
+      <div class="card">
+        <div class="card-title">Masuk Ujian dengan Kode Link</div>
+        <div class="form-group">
+          <label>Kode Ujian</label>
+          <input type="text" id="kode-input" placeholder="contoh: AB12CD34" style="text-transform:uppercase; font-size:18px; letter-spacing:2px;">
+        </div>
+        <button class="btn btn-primary" onclick="masukUjian()">Mulai Ujian →</button>
+      </div>
+    </div>
+
+    <div id="siswa-ujian" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 id="ujian-judul"></h2>
+        <span class="timer" id="timer-display">⏱ 60:00</span>
+      </div>
+      <div class="soal-nav" id="soal-nav"></div>
+      <div class="card" id="soal-display"></div>
+      <div style="display:flex; justify-content:space-between; margin-top:16px;">
+        <button class="btn btn-outline" id="btn-prev" onclick="navSoal(-1)">← Sebelumnya</button>
+        <button class="btn btn-primary" id="btn-next" onclick="navSoal(1)">Selanjutnya →</button>
+        <button class="btn btn-success" id="btn-submit" style="display:none" onclick="submitUjian()">✓ Kumpulkan</button>
+      </div>
+    </div>
+
+    <div id="siswa-hasil" style="display:none">
+      <div class="card" style="text-align:center; padding:40px;">
+        <h2 style="margin-bottom:24px;">Hasil Ujian</h2>
+        <div class="hasil-circle">
+          <span class="nilai" id="hasil-nilai"></span>
+          <span class="label">Nilai</span>
+        </div>
+        <div class="stat-grid" style="max-width:400px; margin:0 auto;">
+          <div class="stat-box"><div class="num" id="hasil-benar" style="color:#16a34a"></div><div class="lbl">Benar</div></div>
+          <div class="stat-box"><div class="num" id="hasil-salah" style="color:#dc2626"></div><div class="lbl">Salah</div></div>
+        </div>
+        <button class="btn btn-outline" onclick="showSiswaPage('home')" style="margin-top:16px;">Kerjakan Ujian Lain</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  CONFIG — Ganti URL ini sesuai environment
+// ═══════════════════════════════════════════════════════
+const API = {
+  auth:       '/auth',        // auth-service
+  quiz:       '/quiz',        // quiz-service
+  submit:     '/submit',      // submission-service
+  hasil:      '/hasil',       // submission-service
+  analytics:  '/analytics',   // analytics-service
+};
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let token    = localStorage.getItem('token') || null;
+let userRole = localStorage.getItem('role')  || null;
+let userName = localStorage.getItem('nama')  || null;
+let selectedRole = 'guru';
+
+let currentExam   = null;
+let currentSoal   = 0;
+let jawabanSiswa  = {};   // { question_id: 'A' }
+let timerInterval = null;
+
+// ═══════════════════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════════════════
+function setRole(role, el) {
+  selectedRole = role;
+  document.querySelectorAll('.role-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function toggleAuth(mode) {
+  document.getElementById('form-login').style.display    = mode === 'login'    ? '' : 'none';
+  document.getElementById('form-register').style.display = mode === 'register' ? '' : 'none';
+}
+
+async function login() {
+  const email    = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  try {
+    const res  = await fetch(`${API.auth}/login`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return showAlert('auth-alert', data.error, 'danger');
+    saveSession(data.token, data.role, data.nama);
+    goToDashboard();
+  } catch { showAlert('auth-alert', 'Koneksi gagal. Coba lagi.', 'danger'); }
+}
+
+async function register() {
+  const nama     = document.getElementById('reg-nama').value;
+  const email    = document.getElementById('reg-email').value;
+  const password = document.getElementById('reg-password').value;
+  try {
+    const res  = await fetch(`${API.auth}/register`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ nama, email, password, role: selectedRole })
+    });
+    const data = await res.json();
+    if (!res.ok) return showAlert('auth-alert', data.error, 'danger');
+    showAlert('auth-alert', 'Registrasi berhasil! Silakan login.', 'success');
+    toggleAuth('login');
+  } catch { showAlert('auth-alert', 'Koneksi gagal.', 'danger'); }
+}
+
+function saveSession(t, role, nama) {
+  token = t; userRole = role; userName = nama;
+  localStorage.setItem('token', t);
+  localStorage.setItem('role', role);
+  localStorage.setItem('nama', nama);
+}
+
+function logout() {
+  localStorage.clear();
+  token = null; userRole = null;
+  showPage('auth');
+}
+
+function goToDashboard() {
+  if (userRole === 'guru') {
+    document.getElementById('nav-nama-guru').textContent = `👨‍🏫 ${userName}`;
+    showPage('guru');
+    loadDaftarUjian();
+  } else {
+    document.getElementById('nav-nama-siswa').textContent = `🎓 ${userName}`;
+    showPage('siswa');
+    showSiswaPage('home');
+  }
+}
+
+// Auto-login jika ada token tersimpan
+if (token && userRole) goToDashboard();
+
+// ═══════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`page-${name}`).classList.add('active');
+}
+
+function showGuruPage(name) {
+  ['home','buat','statistik'].forEach(p =>
+    document.getElementById(`guru-${p}`).style.display = p === name ? '' : 'none'
+  );
+}
+
+function showSiswaPage(name) {
+  ['home','ujian','hasil'].forEach(p =>
+    document.getElementById(`siswa-${p}`).style.display = p === name ? '' : 'none'
+  );
+}
+
+// ═══════════════════════════════════════════════════════
+//  GURU — Daftar Ujian
+// ═══════════════════════════════════════════════════════
+async function loadDaftarUjian() {
+  const res  = await apiGet(`${API.quiz}/guru/ujian-saya`);
+  const wrap = document.getElementById('list-ujian');
+  if (!res || res.length === 0) {
+    wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:40px">Belum ada ujian. Buat yang pertama!</p>';
+    return;
+  }
+  wrap.innerHTML = res.map(e => `
+    <div class="exam-card">
+      <div class="exam-info">
+        <h3>${e.judul}</h3>
+        <p>${e.jumlah_soal} soal · ${e.durasi_menit} menit ·
+          <span class="badge badge-blue">Kode: ${e.kode_link}</span>
+        </p>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="lihatStatistik(${e.id}, '${e.judul}')">
+        📊 Statistik
+      </button>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  GURU — Buat Ujian
+// ═══════════════════════════════════════════════════════
+let soalList = [];
+
+function tambahSoal() {
+  const idx = soalList.length;
+  soalList.push({ teks_soal:'', opsi_a:'', opsi_b:'', opsi_c:'', opsi_d:'', kunci_jawaban:'A' });
+  renderSoalBuilder();
+}
+
+function hapusSoal(idx) {
+  soalList.splice(idx, 1);
+  renderSoalBuilder();
+}
+
+function renderSoalBuilder() {
+  const container = document.getElementById('soal-container');
+  container.innerHTML = soalList.map((s, i) => `
+    <div class="soal-item">
+      <div class="soal-header">
+        <span>Soal ${i+1}</span>
+        <button class="btn btn-danger btn-sm" onclick="hapusSoal(${i})">Hapus</button>
+      </div>
+      <div class="form-group">
+        <label>Pertanyaan</label>
+        <textarea oninput="soalList[${i}].teks_soal=this.value" placeholder="Tulis soal di sini...">${s.teks_soal}</textarea>
+      </div>
+      <div class="opsi-grid">
+        ${['a','b','c','d'].map(o => `
+          <div>
+            <div class="opsi-label">Opsi ${o.toUpperCase()}</div>
+            <input type="text" value="${s['opsi_'+o]}"
+              oninput="soalList[${i}]['opsi_${o}']=this.value"
+              placeholder="Opsi ${o.toUpperCase()}">
+          </div>`).join('')}
+      </div>
+      <div class="form-group" style="margin-top:12px">
+        <label>Kunci Jawaban</label>
+        <select onchange="soalList[${i}].kunci_jawaban=this.value">
+          ${['A','B','C','D'].map(k =>
+            `<option value="${k}" ${s.kunci_jawaban===k?'selected':''}>${k}</option>`).join('')}
+        </select>
+      </div>
+    </div>`).join('');
+}
+
+async function simpanUjian() {
+  const judul = document.getElementById('buat-judul').value.trim();
+  if (!judul) return alert('Judul ujian wajib diisi!');
+  if (soalList.length === 0) return alert('Tambahkan minimal 1 soal!');
+
+  const body = {
+    judul,
+    deskripsi:    document.getElementById('buat-deskripsi').value,
+    durasi_menit: parseInt(document.getElementById('buat-durasi').value),
+    soal:         soalList
+  };
+
+  const res = await apiPost(`${API.quiz}/buat`, body);
+  if (res) {
+    alert(`✅ Ujian berhasil dibuat!\n\nBagikan kode ini ke siswa:\n\n${res.kode_link}`);
+    soalList = [];
+    showGuruPage('home');
+    loadDaftarUjian();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  GURU — Statistik
+// ═══════════════════════════════════════════════════════
+async function lihatStatistik(examId, judul) {
+  showGuruPage('statistik');
+  const wrap = document.getElementById('statistik-content');
+  wrap.innerHTML = '<p style="color:var(--muted);padding:40px">Memuat statistik...</p>';
+
+  const data = await apiGet(`${API.analytics}/kelas/${examId}`);
+  if (!data || data.message) {
+    wrap.innerHTML = `<div class="card"><p>${data?.message || 'Error'}</p></div>`;
+    return;
+  }
+
+  const top3HTML = data.top_3.map((s, i) => `
+    <div class="nilai-row">
+      <span>${['🥇','🥈','🥉'][i]} Siswa #${s.siswa_id}</span>
+      <span class="top-badge">${s.nilai}</span>
+    </div>`).join('');
+
+  const allNilaiHTML = data.semua_nilai.map(s => `
+    <div class="nilai-row">
+      <span>Siswa #${s.siswa_id}</span>
+      <span style="display:flex;gap:12px;font-size:13px;color:var(--muted)">
+        <span>✓ ${s.benar} benar</span>
+        <span>✗ ${s.salah} salah</span>
+        <strong style="color:var(--text)">${s.nilai}</strong>
+      </span>
+    </div>`).join('');
+
+  wrap.innerHTML = `
+    <h2 style="margin-bottom:20px">${judul}</h2>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="num">${data.total_siswa}</div><div class="lbl">Total Siswa</div></div>
+      <div class="stat-box"><div class="num">${data.rata_rata}</div><div class="lbl">Rata-rata</div></div>
+      <div class="stat-box"><div class="num" style="color:#16a34a">${data.nilai_tertinggi}</div><div class="lbl">Tertinggi</div></div>
+      <div class="stat-box"><div class="num" style="color:#dc2626">${data.nilai_terendah}</div><div class="lbl">Terendah</div></div>
+      <div class="stat-box"><div class="num" style="color:#16a34a">${data.jumlah_lulus}</div><div class="lbl">Lulus (≥70)</div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">🏆 Top 3 Nilai Tertinggi</div>
+      ${top3HTML}
+    </div>
+    <div class="card">
+      <div class="card-title">📋 Semua Nilai</div>
+      ${allNilaiHTML}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SISWA — Masuk Ujian
+// ═══════════════════════════════════════════════════════
+async function masukUjian() {
+  const kode = document.getElementById('kode-input').value.trim().toUpperCase();
+  if (!kode) return alert('Masukkan kode ujian!');
+
+  const data = await apiGet(`${API.quiz}/${kode}`);
+  if (!data) return;
+
+  currentExam  = data;
+  jawabanSiswa = {};
+  currentSoal  = 0;
+
+  document.getElementById('ujian-judul').textContent = data.judul;
+  renderSoalNav();
+  renderSoalDisplay();
+  mulaiTimer(data.durasi_menit * 60);
+  showSiswaPage('ujian');
+}
+
+function renderSoalNav() {
+  const nav = document.getElementById('soal-nav');
+  nav.innerHTML = currentExam.soal.map((s, i) => `
+    <button class="soal-btn ${jawabanSiswa[s.id]?'answered':''} ${i===currentSoal?'current':''}"
+      onclick="gotoSoal(${i})">${s.nomor}</button>`).join('');
+}
+
+function renderSoalDisplay() {
+  const s   = currentExam.soal[currentSoal];
+  const sel = jawabanSiswa[s.id] || null;
+  const opts = ['A','B','C','D'];
+  const opsiHTML = opts.map(k => `
+    <li class="pilihan-item ${sel===k?'selected':''}" onclick="pilihJawaban(${s.id}, '${k}')">
+      <span class="pilihan-key">${k}</span>
+      <span>${s['opsi_'+k.toLowerCase()]}</span>
+    </li>`).join('');
+
+  document.getElementById('soal-display').innerHTML = `
+    <p style="font-size:13px;color:var(--muted);margin-bottom:8px">Soal ${s.nomor} dari ${currentExam.soal.length}</p>
+    <p style="font-size:16px;line-height:1.6;margin-bottom:4px">${s.teks_soal}</p>
+    <ul class="pilihan-list">${opsiHTML}</ul>`;
+
+  document.getElementById('btn-prev').style.display  = currentSoal === 0 ? 'none' : '';
+  document.getElementById('btn-next').style.display  = currentSoal === currentExam.soal.length-1 ? 'none' : '';
+  document.getElementById('btn-submit').style.display= currentSoal === currentExam.soal.length-1 ? '' : 'none';
+}
+
+function pilihJawaban(questionId, jawaban) {
+  jawabanSiswa[questionId] = jawaban;
+  renderSoalNav();
+  renderSoalDisplay();
+}
+
+function gotoSoal(idx) {
+  currentSoal = idx;
+  renderSoalNav();
+  renderSoalDisplay();
+}
+
+function navSoal(dir) {
+  currentSoal = Math.max(0, Math.min(currentExam.soal.length-1, currentSoal + dir));
+  renderSoalNav();
+  renderSoalDisplay();
+}
+
+function mulaiTimer(detik) {
+  clearInterval(timerInterval);
+  let sisa = detik;
+  timerInterval = setInterval(() => {
+    sisa--;
+    const m = Math.floor(sisa/60).toString().padStart(2,'0');
+    const s = (sisa%60).toString().padStart(2,'0');
+    document.getElementById('timer-display').textContent = `⏱ ${m}:${s}`;
+    if (sisa <= 0) { clearInterval(timerInterval); submitUjian(); }
+  }, 1000);
+}
+
+async function submitUjian() {
+  clearInterval(timerInterval);
+  const unanswered = currentExam.soal.filter(s => !jawabanSiswa[s.id]).length;
+  if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal belum dijawab. Kumpulkan sekarang?`)) return;
+
+  const jawaban = Object.entries(jawabanSiswa).map(([qid, jwb]) => ({
+    question_id: parseInt(qid), jawaban: jwb
+  }));
+
+  const res = await apiPost(API.submit, { exam_id: currentExam.exam_id, jawaban });
+  if (res) {
+    document.getElementById('hasil-nilai').textContent = res.nilai;
+    document.getElementById('hasil-benar').textContent = res.jumlah_benar;
+    document.getElementById('hasil-salah').textContent = res.jumlah_salah;
+    showSiswaPage('hasil');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════════
+async function apiGet(url) {
+  try {
+    const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Terjadi kesalahan'); return null; }
+    return data;
+  } catch { alert('Koneksi gagal'); return null; }
+}
+
+async function apiPost(url, body) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'Terjadi kesalahan'); return null; }
+    return data;
+  } catch { alert('Koneksi gagal'); return null; }
+}
+
+function showAlert(containerId, msg, type) {
+  document.getElementById(containerId).innerHTML =
+    `<div class="alert alert-${type}">${msg}</div>`;
+}
+</script>
+</body>
+</html>

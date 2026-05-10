@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+
+  # ─── DATABASE ────────────────────────────────────────────────────
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: quizapp
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # ─── AUTH SERVICE (port 5001) ─────────────────────────────────────
+  auth-service:
+    build: ./auth-service
+    ports:
+      - "5001:5001"
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=quizapp
+      - JWT_SECRET=your-secret-key-ganti-ini
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ─── QUIZ SERVICE (port 5002) ─────────────────────────────────────
+  quiz-service:
+    build: ./quiz-service
+    ports:
+      - "5002:5002"
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=quizapp
+      - JWT_SECRET=your-secret-key-ganti-ini
+      - AUTH_SERVICE_URL=http://auth-service:5001
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ─── SUBMISSION SERVICE (port 5003) ──────────────────────────────
+  submission-service:
+    build: ./submission-service
+    ports:
+      - "5003:5003"
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=quizapp
+      - JWT_SECRET=your-secret-key-ganti-ini
+      - QUIZ_SERVICE_URL=http://quiz-service:5002
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ─── ANALYTICS SERVICE (port 5004) ───────────────────────────────
+  analytics-service:
+    build: ./analytics-service
+    ports:
+      - "5004:5004"
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=quizapp
+      - JWT_SECRET=your-secret-key-ganti-ini
+      - SUBMISSION_SERVICE_URL=http://submission-service:5003
+      - AUTH_SERVICE_URL=http://auth-service:5001
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ─── FRONTEND (port 80) ───────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - auth-service
+      - quiz-service
+      - submission-service
+      - analytics-service
+
+volumes:
+  db_data:
